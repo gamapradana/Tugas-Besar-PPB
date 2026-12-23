@@ -36,7 +36,6 @@ class _LoginPageState extends ConsumerState<LoginPage> {
     if (!_formKey.currentState!.validate()) return;
     setState(() => _loading = true);
     try {
-      // Jika berhasil, status berubah dan router otomatis membuka Home.
       await ref.read(authControllerProvider.notifier).login(
             identifier: _identifier.text.trim(),
             password: _password.text,
@@ -59,7 +58,8 @@ class _LoginPageState extends ConsumerState<LoginPage> {
 
     return AuthScaffold(
       headline: 'Selamat Datang Kembali di Cyclefy!',
-      subtitle: 'Senang melihatmu lagi. Siap melanjutkan kebaikan untuk bumi?',
+      subtitle:
+          'Reuse More. Waste Less. Berbagi, barter, dan pinjam barang antar sesama pengguna.',
       child: Form(
         key: _formKey,
         child: Column(
@@ -107,31 +107,6 @@ class _LoginPageState extends ConsumerState<LoginPage> {
             ),
             const SizedBox(height: AppSpacing.sm),
             AppButton(label: 'Masuk', isLoading: _loading, onPressed: _submit),
-            const SizedBox(height: AppSpacing.xl),
-            Row(
-              children: [
-                const Expanded(child: Divider()),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-                  child: Text(
-                    'atau masuk dengan',
-                    style: t.labelSmall?.copyWith(color: AppColors.gray600),
-                  ),
-                ),
-                const Expanded(child: Divider()),
-              ],
-            ),
-            const SizedBox(height: AppSpacing.lg),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                _SocialButton(label: 'G', onTap: () => _comingSoon('Login Google')),
-                const SizedBox(width: AppSpacing.md),
-                _SocialButton(label: 'f', onTap: () => _comingSoon('Login Facebook')),
-                const SizedBox(width: AppSpacing.md),
-                _SocialButton(label: 'X', onTap: () => _comingSoon('Login X')),
-              ],
-            ),
             const Spacer(),
             const SizedBox(height: AppSpacing.xl),
             Row(
@@ -146,29 +121,6 @@ class _LoginPageState extends ConsumerState<LoginPage> {
             ),
           ],
         ),
-      ),
-    );
-  }
-}
-
-/// Tombol login sosial (tampilan saja; FR-1.4 belum dikerjakan).
-class _SocialButton extends StatelessWidget {
-  const _SocialButton({required this.label, required this.onTap});
-
-  final String label;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      width: 72,
-      child: OutlinedButton(
-        style: OutlinedButton.styleFrom(
-          minimumSize: const Size(72, AppSizes.buttonHeight),
-          foregroundColor: AppColors.gray900,
-        ),
-        onPressed: onTap,
-        child: Text(label, style: Theme.of(context).textTheme.titleMedium),
       ),
     );
   }

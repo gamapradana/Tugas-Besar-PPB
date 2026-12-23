@@ -71,7 +71,8 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
 
     return AuthScaffold(
       headline: 'Bergabung dengan Cyclefy',
-      subtitle: 'Reuse More. Waste Less. Buat akunmu dan mulai berbagi.',
+      subtitle:
+          'Reuse More. Waste Less. Berbagi, barter, dan pinjam barang antar sesama pengguna.',
       child: Form(
         key: _formKey,
         child: Column(
