@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../models/cyclefy_item.dart';
+import 'app_theme.dart';
 import 'components/item_card.dart';
+import 'shared/responsive_container.dart';
 
 class ItemsScreen extends StatefulWidget {
   const ItemsScreen({
@@ -52,7 +55,10 @@ class _ItemsScreenState extends State<ItemsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    final margin = AppSizes.sideMargin(MediaQuery.sizeOf(context).width);
     final query = widget.searchText.trim().toLowerCase();
+
     final filtered = widget.items.where((item) {
       final matchCategory =
           widget.selectedCategory == 'Semua' ||
@@ -64,58 +70,115 @@ class _ItemsScreenState extends State<ItemsScreen> {
       return matchCategory && matchSearch;
     }).toList();
 
-    return Column(
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-          child: TextField(
-            controller: _searchController,
-            onChanged: widget.onSearchChanged,
-            decoration: InputDecoration(
-              hintText: 'Cari barang...',
-              prefixIcon: const Icon(Icons.search),
-              filled: true,
-              fillColor: Colors.white,
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(14),
-                borderSide: const BorderSide(color: Color(0xFFD5DDD7)),
+    return ResponsiveContainer(
+      child: Column(
+        children: [
+          Padding(
+            padding: EdgeInsets.fromLTRB(
+              margin,
+              AppSpacing.lg,
+              margin,
+              AppSpacing.sm,
+            ),
+            child: TextField(
+              controller: _searchController,
+              onChanged: widget.onSearchChanged,
+              decoration: InputDecoration(
+                hintText: 'Cari barang...',
+                prefixIcon: const Icon(
+                  LucideIcons.search,
+                  size: AppSizes.iconSize,
+                  color: AppColors.green700,
+                ),
+                suffixIcon: widget.searchText.isNotEmpty
+                    ? IconButton(
+                        tooltip: 'Hapus pencarian',
+                        icon: const Icon(
+                          LucideIcons.x,
+                          size: AppSizes.iconSize,
+                          color: AppColors.gray600,
+                        ),
+                        onPressed: () {
+                          _searchController.clear();
+                          widget.onSearchChanged('');
+                        },
+                      )
+                    : null,
               ),
             ),
           ),
-        ),
-        SizedBox(
-          height: 48,
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            itemCount: _categories.length,
-            separatorBuilder: (context, index) => const SizedBox(width: 8),
-            itemBuilder: (_, index) {
-              final category = _categories[index];
-              return ChoiceChip(
-                label: Text(category),
-                selected: widget.selectedCategory == category,
-                onSelected: (_) => widget.onCategoryChanged(category),
-              );
-            },
+          SizedBox(
+            height: 48,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              padding: EdgeInsets.symmetric(horizontal: margin),
+              itemCount: _categories.length,
+              separatorBuilder: (context, index) =>
+                  const SizedBox(width: AppSpacing.sm),
+              itemBuilder: (_, index) {
+                final category = _categories[index];
+                final isSelected = widget.selectedCategory == category;
+                return ChoiceChip(
+                  label: Text(category),
+                  selected: isSelected,
+                  showCheckmark: false,
+                  side: BorderSide(
+                    color: isSelected ? AppColors.green700 : AppColors.gray300,
+                  ),
+                  onSelected: (_) => widget.onCategoryChanged(category),
+                );
+              },
+            ),
           ),
-        ),
-        Expanded(
-          child: filtered.isEmpty
-              ? const Center(child: Text('Barang tidak ditemukan.'))
-              : ListView.builder(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 90),
-                  itemCount: filtered.length,
-                  itemBuilder: (_, index) {
-                    final item = filtered[index];
-                    return ItemCard(
-                      item: item,
-                      onTap: () => widget.onOpenDetail(item),
-                    );
-                  },
-                ),
-        ),
-      ],
+          const SizedBox(height: AppSpacing.sm),
+          Expanded(
+            child: filtered.isEmpty
+                ? Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(AppSpacing.xl),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(
+                            LucideIcons.searchX,
+                            size: 48,
+                            color: AppColors.gray600,
+                          ),
+                          const SizedBox(height: AppSpacing.md),
+                          Text(
+                            'Barang tidak ditemukan',
+                            style: textTheme.titleMedium,
+                          ),
+                          const SizedBox(height: AppSpacing.xs),
+                          Text(
+                            'Coba gunakan kata kunci atau kategori lain.',
+                            style: textTheme.bodySmall?.copyWith(
+                              color: AppColors.gray600,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  )
+                : ListView.builder(
+                    padding: EdgeInsets.fromLTRB(
+                      margin,
+                      AppSpacing.sm,
+                      margin,
+                      AppSpacing.xl4 + AppSpacing.xl,
+                    ),
+                    itemCount: filtered.length,
+                    itemBuilder: (_, index) {
+                      final item = filtered[index];
+                      return ItemCard(
+                        item: item,
+                        onTap: () => widget.onOpenDetail(item),
+                      );
+                    },
+                  ),
+          ),
+        ],
+      ),
     );
   }
 }
