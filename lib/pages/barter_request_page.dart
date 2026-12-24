@@ -1,56 +1,66 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
-import 'app_theme.dart';
-
+import '../data/auth_controller.dart';
 import '../models/request_record.dart';
+import 'app_theme.dart';
+import 'shared/app_button.dart';
+import 'shared/app_text_field.dart';
+import 'shared/responsive_container.dart';
 
-/// Dibuka lewat named route '/barter-request'.
-/// Barang yang dipilih diterima lewat `arguments`.
-class BarterRequestPage extends StatefulWidget {
+/// Pengajuan Barter antar-user.
+class BarterRequestPage extends ConsumerStatefulWidget {
   const BarterRequestPage({super.key});
 
   @override
-  State<BarterRequestPage> createState() => _BarterRequestPageState();
+  ConsumerState<BarterRequestPage> createState() => _BarterRequestPageState();
 }
 
-class _BarterRequestPageState extends State<BarterRequestPage> {
+class _BarterRequestPageState extends ConsumerState<BarterRequestPage> {
+  final _formKey = GlobalKey<FormState>();
   final TextEditingController itemController = TextEditingController();
   final TextEditingController messageController = TextEditingController();
 
   void sendRequest(Map<String, String> item) {
-    if (itemController.text.trim().isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Silakan isi barang yang ingin ditawarkan!'),
-        ),
-      );
-      return;
-    }
+    if (!_formKey.currentState!.validate()) return;
+    final user = ref.read(authControllerProvider).user;
 
-    showDialog(
+    showDialog<void>(
       context: context,
       builder: (dialogContext) {
         return AlertDialog(
           title: const Text('Permintaan Berhasil'),
           content: Text(
-            'Permintaan barter untuk ${item['name']} '
-            'berhasil disiapkan.',
+            'Permintaan barter untuk ${item['name']} telah dikirim ke ${item['owner']}.',
           ),
           actions: [
-            ElevatedButton(
+            FilledButton(
               onPressed: () {
                 final record = RequestRecord(
-                  id: DateTime.now().millisecondsSinceEpoch.toString(),
+                  id: 'tx-bar-${DateTime.now().millisecondsSinceEpoch}',
+                  itemId: int.tryParse(item['itemId'] ?? ''),
                   type: RequestType.barter,
                   itemName: item['name']!,
-                  itemEmoji: item['emoji']!,
+                  itemEmoji: item['emoji'] ?? '🔄',
+                  ownerId: int.tryParse(item['ownerId'] ?? '') ?? 2,
                   owner: item['owner']!,
+                  ownerContact: item['ownerContact'] ?? '081234567890',
+                  requesterId: int.tryParse(item['requesterId'] ?? '') ??
+                      user?.id ??
+                      1,
+                  requesterName: item['requesterName'] ??
+                      user?.displayName ??
+                      'Pengguna',
+                  requesterContact: item['requesterContact'] ??
+                      user?.profile?.phoneNumber ??
+                      '081234567890',
                   offeredItem: itemController.text.trim(),
                   message: messageController.text.trim(),
                 );
 
-                Navigator.pop(dialogContext); // tutup dialog
-                Navigator.pop(context, record); // kembali + kirim data
+                Navigator.pop(dialogContext);
+                Navigator.pop(context, record);
               },
               child: const Text('Selesai'),
             ),
@@ -69,152 +79,99 @@ class _BarterRequestPageState extends State<BarterRequestPage> {
 
   @override
   Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    final margin = AppSizes.sideMargin(MediaQuery.sizeOf(context).width);
     final item =
         ModalRoute.of(context)!.settings.arguments as Map<String, String>;
 
     return Scaffold(
-      appBar: AppBar(
-        backgroundColor: AppColors.green900,
-        foregroundColor: Colors.white,
-        title: const Text('Permintaan Barter'),
-      ),
-
+      appBar: AppBar(title: const Text('Permintaan Barter')),
       body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(20),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                'Ajukan Permintaan Barter',
-                style: TextStyle(
-                  fontSize: 23,
-                  fontWeight: FontWeight.bold,
-                  color: AppColors.gray900,
-                ),
-              ),
-
-              const SizedBox(height: 8),
-
-              const Text(
-                'Lengkapi informasi barang yang ingin kamu tukarkan.',
-                style: TextStyle(color: Colors.grey, fontSize: 14),
-              ),
-
-              const SizedBox(height: 25),
-
-              const Text(
-                'Barang yang Dipilih',
-                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
-              ),
-
-              const SizedBox(height: 10),
-
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: AppColors.green100,
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: Row(
-                  children: [
-                    Text(item['emoji']!, style: const TextStyle(fontSize: 38)),
-
-                    const SizedBox(width: 15),
-
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            item['name']!,
-                            style: const TextStyle(
-                              fontWeight: FontWeight.bold,
-                              fontSize: 16,
-                            ),
-                          ),
-                          const SizedBox(height: 5),
-                          Text(
-                            'Pemilik: ${item['owner']}',
-                            style: const TextStyle(
-                              color: Colors.grey,
-                              fontSize: 13,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-
-              const SizedBox(height: 25),
-
-              const Text(
-                'Barang yang Kamu Tawarkan',
-                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
-              ),
-
-              const SizedBox(height: 10),
-
-              TextField(
-                controller: itemController,
-                decoration: InputDecoration(
-                  hintText: 'Contoh: Tas Ransel',
-                  prefixIcon: const Icon(Icons.inventory_2_outlined),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  filled: true,
-                  fillColor: Colors.white,
-                ),
-              ),
-
-              const SizedBox(height: 22),
-
-              const Text(
-                'Pesan untuk Pemilik Barang',
-                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
-              ),
-
-              const SizedBox(height: 10),
-
-              TextField(
-                controller: messageController,
-                maxLines: 4,
-                decoration: InputDecoration(
-                  hintText: 'Tuliskan pesan atau penawaranmu...',
-                  alignLabelWithHint: true,
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  filled: true,
-                  fillColor: Colors.white,
-                ),
-              ),
-
-              const SizedBox(height: 30),
-
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton(
-                  onPressed: () => sendRequest(item),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.green700,
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(vertical: 15),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
+        child: ResponsiveContainer(
+          child: SingleChildScrollView(
+            padding: EdgeInsets.symmetric(
+              horizontal: margin,
+              vertical: AppSpacing.lg,
+            ),
+            child: Form(
+              key: _formKey,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Ajukan Permintaan Barter',
+                      style: textTheme.headlineMedium),
+                  const SizedBox(height: AppSpacing.sm),
+                  Text(
+                    'Lengkapi informasi barang yang ingin kamu tukarkan.',
+                    style: textTheme.bodySmall?.copyWith(
+                      color: AppColors.gray600,
                     ),
                   ),
-                  child: const Text(
-                    'Kirim Permintaan Barter',
-                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                  const SizedBox(height: AppSpacing.xl),
+                  Text('Barang yang Dipilih', style: textTheme.titleMedium),
+                  const SizedBox(height: AppSpacing.sm),
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(AppSpacing.lg),
+                    decoration: BoxDecoration(
+                      color: AppColors.green100,
+                      borderRadius: BorderRadius.circular(AppRadius.lg),
+                      border: Border.all(color: AppColors.gray300),
+                    ),
+                    child: Row(
+                      children: [
+                        Text(
+                          item['emoji'] ?? '🔄',
+                          style: const TextStyle(fontSize: 36),
+                        ),
+                        const SizedBox(width: AppSpacing.lg),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(item['name']!, style: textTheme.titleMedium),
+                              const SizedBox(height: AppSpacing.xs),
+                              Text(
+                                'Pemilik: ${item['owner']}',
+                                style: textTheme.bodySmall?.copyWith(
+                                  color: AppColors.gray600,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
+                  const SizedBox(height: AppSpacing.xl),
+                  AppTextField(
+                    label: 'Barang yang Kamu Tawarkan',
+                    hint: 'Contoh: Tas Ransel',
+                    isRequired: true,
+                    controller: itemController,
+                    prefixIcon: LucideIcons.package,
+                    textInputAction: TextInputAction.next,
+                    validator: (value) => value == null || value.trim().isEmpty
+                        ? 'Barang yang ditawarkan wajib diisi'
+                        : null,
+                  ),
+                  const SizedBox(height: AppSpacing.lg),
+                  AppTextField(
+                    label: 'Pesan untuk Pemilik Barang',
+                    hint: 'Tuliskan pesan atau penawaranmu...',
+                    controller: messageController,
+                    minLines: 3,
+                    maxLines: 4,
+                  ),
+                  const SizedBox(height: AppSpacing.xl),
+                  AppButton(
+                    label: 'Kirim Permintaan Barter',
+                    icon: LucideIcons.repeat,
+                    onPressed: () => sendRequest(item),
+                  ),
+                ],
               ),
-            ],
+            ),
           ),
         ),
       ),
