@@ -9,6 +9,8 @@ void showAppSnackBar(
   BuildContext context,
   String message, {
   AppSnackType type = AppSnackType.info,
+  String? actionLabel,
+  VoidCallback? onAction,
 }) {
   final (Color background, Color foreground, IconData icon) = switch (type) {
     AppSnackType.success => (
@@ -39,6 +41,13 @@ void showAppSnackBar(
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppRadius.md),
         ),
+        action: actionLabel != null && onAction != null
+            ? SnackBarAction(
+                label: actionLabel,
+                textColor: foreground,
+                onPressed: onAction,
+              )
+            : null,
         content: Row(
           children: [
             Icon(icon, color: foreground, size: AppSizes.iconSize),
