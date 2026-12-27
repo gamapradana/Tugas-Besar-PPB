@@ -4,11 +4,15 @@ import 'package:go_router/go_router.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../data/api_exception.dart';
+import '../../data/app_state.dart';
 import '../../data/auth_controller.dart';
+import '../../models/cyclefy_item.dart';
 import '../../models/user_model.dart';
 import '../app_theme.dart';
 import '../shared/app_button.dart';
 import '../shared/app_snackbar.dart';
+import '../shared/responsive_container.dart';
+import '../shared/status_badge.dart';
 
 class ProfilePage extends ConsumerWidget {
   const ProfilePage({super.key});
@@ -28,13 +32,16 @@ class ProfilePage extends ConsumerWidget {
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Keluar dari akun?'),
-        content: const Text('Kamu perlu masuk lagi untuk menggunakan Cyclefy.'),
+        content: const Text(
+          'Kamu bisa masuk kembali sebagai akun ini atau berpindah ke akun user lain.',
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
             child: const Text('Batal'),
           ),
-          TextButton(
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: AppColors.error),
             onPressed: () => Navigator.pop(ctx, true),
             child: const Text('Keluar'),
           ),
@@ -42,7 +49,6 @@ class ProfilePage extends ConsumerWidget {
       ),
     );
     if (confirmed == true) {
-      // Router otomatis mengarahkan ke Login setelah status berubah.
       await ref.read(authControllerProvider.notifier).logout();
     }
   }
@@ -50,6 +56,10 @@ class ProfilePage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final UserModel? user = ref.watch(authControllerProvider).user;
+    final itemsState = ref.watch(itemsProvider);
+    final reviews = ref.watch(reviewsProvider);
+    final notifications = ref.watch(notificationsProvider);
+    final unreadCount = notifications.where((n) => !n.isRead).length;
     final TextTheme t = Theme.of(context).textTheme;
 
     if (user == null) {
@@ -65,65 +75,214 @@ class ProfilePage extends ConsumerWidget {
       profile?.zipcode,
     ].where((p) => p != null && p.trim().isNotEmpty).join(', ');
 
+    final margin = AppSizes.sideMargin(MediaQuery.sizeOf(context).width);
+
     return Scaffold(
-      appBar: AppBar(title: const Text('Profil')),
+      appBar: AppBar(
+        title: const Text('Profil'),
+        actions: [
+          IconButton(
+            tooltip: 'Notifikasi',
+            icon: Badge(
+              isLabelVisible: unreadCount > 0,
+              label: Text('$unreadCount'),
+              backgroundColor: AppColors.error,
+              child: const Icon(LucideIcons.bell, size: AppSizes.iconSize),
+            ),
+            onPressed: () => context.push('/notifications'),
+          ),
+        ],
+      ),
       body: RefreshIndicator(
         onRefresh: () => _refresh(context, ref),
-        child: ListView(
-          physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.all(AppSpacing.pageMargin),
-          children: [
-            Center(child: _Avatar(user: user)),
-            const SizedBox(height: AppSpacing.lg),
-            Text(user.displayName,
-                textAlign: TextAlign.center, style: t.headlineSmall),
-            const SizedBox(height: AppSpacing.xs),
-            Text(
-              '@${user.username}',
-              textAlign: TextAlign.center,
-              style: t.bodyMedium?.copyWith(color: AppColors.gray600),
+        child: ResponsiveContainer(
+          child: ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: EdgeInsets.symmetric(
+              horizontal: margin,
+              vertical: AppSpacing.lg,
             ),
-            const SizedBox(height: AppSpacing.md),
-            Center(child: _VerifiedBadge(verified: user.isEmailVerified)),
-            const SizedBox(height: AppSpacing.xl),
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(AppSpacing.lg),
-                child: Column(
-                  children: [
-                    _InfoRow(icon: LucideIcons.mail, label: 'Email', value: user.email),
-                    const Divider(height: AppSpacing.xl),
-                    _InfoRow(
-                      icon: LucideIcons.phone,
-                      label: 'Nomor Telepon',
-                      value: profile?.phoneNumber,
-                    ),
-                    const Divider(height: AppSpacing.xl),
-                    _InfoRow(
-                      icon: LucideIcons.mapPin,
-                      label: 'Alamat',
-                      value: addressParts.isEmpty ? null : addressParts,
-                    ),
-                  ],
+            children: [
+              Center(child: _Avatar(user: user)),
+              const SizedBox(height: AppSpacing.lg),
+              Text(
+                user.displayName,
+                textAlign: TextAlign.center,
+                style: t.headlineSmall,
+              ),
+              const SizedBox(height: AppSpacing.xs),
+              Text(
+                '@${user.username}',
+                textAlign: TextAlign.center,
+                style: t.bodyMedium?.copyWith(color: AppColors.gray600),
+              ),
+              const SizedBox(height: AppSpacing.md),
+              Center(
+                child: AppStatusBadge(
+                  label: user.isEmailVerified
+                      ? 'Email terverifikasi'
+                      : 'Email belum terverifikasi',
+                  tone: user.isEmailVerified
+                      ? AppBadgeTone.approved
+                      : AppBadgeTone.pending,
                 ),
               ),
-            ),
-            const SizedBox(height: AppSpacing.xl),
-            AppButton(
-              label: 'Edit Profil',
-              icon: LucideIcons.pencil,
-              onPressed: () => context.push('/edit-profile'),
-            ),
-            const SizedBox(height: AppSpacing.md),
-            AppButton(
-              label: 'Keluar',
-              icon: LucideIcons.logOut,
-              variant: AppButtonVariant.secondary,
-              onPressed: () => _confirmLogout(context, ref),
-            ),
-          ],
+              const SizedBox(height: AppSpacing.xl),
+
+              // Ringkasan Aktivitas User
+              Text('Ringkasan Aktivitas', style: t.titleLarge),
+              const SizedBox(height: AppSpacing.sm),
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(AppSpacing.lg),
+                  child: Wrap(
+                    spacing: AppSpacing.lg,
+                    runSpacing: AppSpacing.md,
+                    alignment: WrapAlignment.spaceAround,
+                    children: [
+                      _ProfileStat(
+                        label: 'Barang Saya',
+                        value: '${itemsState.myItemsFor(user.id).length}',
+                      ),
+                      _ProfileStat(
+                        label: 'Terdonasi',
+                        value:
+                            '${itemsState.countByStatusFor(user.id, ItemStatus.donated)}',
+                      ),
+                      _ProfileStat(
+                        label: 'Terjual',
+                        value:
+                            '${itemsState.countByStatusFor(user.id, ItemStatus.sold)}',
+                      ),
+                      _ProfileStat(
+                        label: 'Tertukar',
+                        value:
+                            '${itemsState.countByStatusFor(user.id, ItemStatus.bartered)}',
+                      ),
+                      _ProfileStat(
+                        label: 'Dipinjam',
+                        value:
+                            '${itemsState.countByStatusFor(user.id, ItemStatus.borrowed)}',
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: AppSpacing.xl),
+
+              // Informasi Akun
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(AppSpacing.lg),
+                  child: Column(
+                    children: [
+                      _InfoRow(
+                        icon: LucideIcons.mail,
+                        label: 'Email',
+                        value: user.email,
+                      ),
+                      const Divider(height: AppSpacing.xl),
+                      _InfoRow(
+                        icon: LucideIcons.phone,
+                        label: 'Nomor Telepon',
+                        value: profile?.phoneNumber,
+                      ),
+                      const Divider(height: AppSpacing.xl),
+                      _InfoRow(
+                        icon: LucideIcons.mapPin,
+                        label: 'Alamat',
+                        value: addressParts.isEmpty ? null : addressParts,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+
+              // Ulasan Sesama Pengguna
+              if (reviews.isNotEmpty) ...[
+                const SizedBox(height: AppSpacing.xl),
+                Text('Ulasan & Reputasi', style: t.titleLarge),
+                const SizedBox(height: AppSpacing.sm),
+                for (final rev in reviews.take(3))
+                  Card(
+                    margin: const EdgeInsets.only(bottom: AppSpacing.sm),
+                    child: Padding(
+                      padding: const EdgeInsets.all(AppSpacing.md),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  '${rev.reviewerName} → ${rev.targetName}',
+                                  style: t.titleSmall,
+                                ),
+                              ),
+                              const Icon(
+                                LucideIcons.star,
+                                size: 16,
+                                color: AppColors.warning,
+                              ),
+                              const SizedBox(width: 4),
+                              Text('${rev.rating}/5', style: t.labelSmall),
+                            ],
+                          ),
+                          const SizedBox(height: AppSpacing.xs),
+                          Text(
+                            rev.comment,
+                            style: t.bodySmall?.copyWith(
+                              color: AppColors.gray600,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+              ],
+
+              const SizedBox(height: AppSpacing.xl),
+              AppButton(
+                label: 'Edit Profil',
+                icon: LucideIcons.pencil,
+                onPressed: () => context.push('/edit-profile'),
+              ),
+              const SizedBox(height: AppSpacing.md),
+              AppButton(
+                label: 'Keluar / Ganti Akun',
+                icon: LucideIcons.logOut,
+                variant: AppButtonVariant.secondary,
+                onPressed: () => _confirmLogout(context, ref),
+              ),
+            ],
+          ),
         ),
       ),
+    );
+  }
+}
+
+class _ProfileStat extends StatelessWidget {
+  const _ProfileStat({required this.label, required this.value});
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          value,
+          style: t.titleLarge?.copyWith(color: AppColors.green700),
+        ),
+        Text(
+          label,
+          style: t.labelSmall?.copyWith(color: AppColors.gray600),
+        ),
+      ],
     );
   }
 }
@@ -148,37 +307,6 @@ class _Avatar extends StatelessWidget {
             .textTheme
             .headlineLarge
             ?.copyWith(color: AppColors.green700),
-      ),
-    );
-  }
-}
-
-class _VerifiedBadge extends StatelessWidget {
-  const _VerifiedBadge({required this.verified});
-
-  final bool verified;
-
-  @override
-  Widget build(BuildContext context) {
-    final Color color = verified ? AppColors.success : AppColors.warning;
-    return Container(
-      padding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.md, vertical: AppSpacing.xs),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.15),
-        borderRadius: BorderRadius.circular(AppRadius.full),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(verified ? LucideIcons.circleCheck : LucideIcons.circleAlert,
-              size: 16, color: AppColors.gray900),
-          const SizedBox(width: AppSpacing.xs),
-          Text(
-            verified ? 'Email terverifikasi' : 'Email belum terverifikasi',
-            style: Theme.of(context).textTheme.labelSmall,
-          ),
-        ],
       ),
     );
   }

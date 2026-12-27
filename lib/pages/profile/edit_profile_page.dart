@@ -9,6 +9,7 @@ import '../app_theme.dart';
 import '../shared/app_button.dart';
 import '../shared/app_snackbar.dart';
 import '../shared/app_text_field.dart';
+import '../shared/responsive_container.dart';
 
 class EditProfilePage extends ConsumerStatefulWidget {
   const EditProfilePage({super.key});
@@ -87,14 +88,19 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
   @override
   Widget build(BuildContext context) {
     final TextTheme t = Theme.of(context).textTheme;
+    final margin = AppSizes.sideMargin(MediaQuery.sizeOf(context).width);
     const gap = SizedBox(height: AppSpacing.lg);
 
     return Scaffold(
       appBar: AppBar(title: const Text('Edit Profil')),
       body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(AppSpacing.pageMargin),
-          child: Form(
+        child: ResponsiveContainer(
+          child: SingleChildScrollView(
+            padding: EdgeInsets.symmetric(
+              horizontal: margin,
+              vertical: AppSpacing.lg,
+            ),
+            child: Form(
             key: _formKey,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -182,6 +188,7 @@ class _EditProfilePageState extends ConsumerState<EditProfilePage> {
               ],
             ),
           ),
+        ),
         ),
       ),
     );
