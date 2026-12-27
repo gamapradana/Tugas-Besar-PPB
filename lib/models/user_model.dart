@@ -26,7 +26,7 @@ class ProfileModel {
       );
 }
 
-/// Data akun pengguna (tabel users + user_profiles).
+/// Data akun pengguna Cyclefy (User-to-User).
 class UserModel {
   const UserModel({
     required this.id,
