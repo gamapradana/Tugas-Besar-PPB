@@ -55,13 +55,24 @@ class AppRadius {
   static const double full = 999; // avatar dan badge pil
 }
 
-/// Ukuran komponen.
+/// Ukuran komponen & breakpoint responsif (Design System bagian 4, 7, 8, 9).
 class AppSizes {
   AppSizes._();
 
-
   static const double buttonHeight = 48;
-  static const double iconSize = 20; 
+  static const double iconSize = 20;
+  static const double iconSizeLarge = 24;
+
+  // Responsive layout (bagian 4 & 9)
+  static const double maxContentWidth = 1200;
+  static const double tabletBreakpoint = 768;
+  static const double desktopBreakpoint = 1024;
+
+  static double sideMargin(double screenWidth) {
+    if (screenWidth >= desktopBreakpoint) return AppSpacing.xl2; // 32 px
+    if (screenWidth >= tabletBreakpoint) return AppSpacing.xl; // 24 px
+    return AppSpacing.lg; // 16 px
+  }
 }
 
 
@@ -147,11 +158,97 @@ class AppTheme {
       ),
       cardTheme: CardThemeData(
         color: AppColors.white,
-        elevation: 1, 
-        shadowColor: AppColors.gray900,
+        elevation: 1,
+        shadowColor: AppColors.gray900.withValues(alpha: 0.08),
         margin: EdgeInsets.zero,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppRadius.lg),
+          side: const BorderSide(color: AppColors.gray300),
+        ),
+      ),
+      chipTheme: ChipThemeData(
+        backgroundColor: AppColors.white,
+        selectedColor: AppColors.green100,
+        disabledColor: AppColors.gray100,
+        checkmarkColor: AppColors.green700,
+        labelStyle: textTheme.bodySmall?.copyWith(color: AppColors.gray900),
+        secondaryLabelStyle: textTheme.bodySmall?.copyWith(
+          color: AppColors.green900,
+          fontWeight: FontWeight.w600,
+        ),
+        side: const BorderSide(color: AppColors.gray300),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.full),
+        ),
+      ),
+      navigationBarTheme: NavigationBarThemeData(
+        backgroundColor: AppColors.white,
+        surfaceTintColor: Colors.transparent,
+        indicatorColor: AppColors.green100,
+        elevation: 2,
+        iconTheme: WidgetStateProperty.resolveWith(
+          (states) => IconThemeData(
+            size: AppSizes.iconSize,
+            color: states.contains(WidgetState.selected)
+                ? AppColors.green700
+                : AppColors.gray600,
+          ),
+        ),
+        labelTextStyle: WidgetStateProperty.resolveWith(
+          (states) => textTheme.labelSmall?.copyWith(
+            fontWeight: states.contains(WidgetState.selected)
+                ? FontWeight.w600
+                : FontWeight.w400,
+            color: states.contains(WidgetState.selected)
+                ? AppColors.green700
+                : AppColors.gray600,
+          ),
+        ),
+      ),
+      floatingActionButtonTheme: FloatingActionButtonThemeData(
+        backgroundColor: AppColors.green700,
+        foregroundColor: AppColors.white,
+        elevation: 2,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.md),
+        ),
+      ),
+      dialogTheme: DialogThemeData(
+        backgroundColor: AppColors.white,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppRadius.xl),
+        ),
+        titleTextStyle: textTheme.titleLarge,
+        contentTextStyle:
+            textTheme.bodySmall?.copyWith(color: AppColors.gray600),
+      ),
+      bottomSheetTheme: const BottomSheetThemeData(
+        backgroundColor: AppColors.white,
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(
+            top: Radius.circular(AppRadius.xl),
+          ),
+        ),
+      ),
+      tabBarTheme: TabBarThemeData(
+        labelColor: AppColors.white,
+        unselectedLabelColor: AppColors.green100,
+        indicatorColor: AppColors.green500,
+        labelStyle: textTheme.labelMedium,
+        unselectedLabelStyle: textTheme.bodySmall,
+      ),
+      elevatedButtonTheme: ElevatedButtonThemeData(
+        style: ElevatedButton.styleFrom(
+          backgroundColor: AppColors.green700,
+          foregroundColor: AppColors.white,
+          disabledBackgroundColor: AppColors.gray300,
+          disabledForegroundColor: AppColors.gray600,
+          minimumSize: const Size(64, AppSizes.buttonHeight),
+          elevation: 0,
+          shape: buttonShape,
+          textStyle: textTheme.labelLarge,
         ),
       ),
       checkboxTheme: CheckboxThemeData(
