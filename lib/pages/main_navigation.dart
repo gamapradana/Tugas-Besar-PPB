@@ -1,55 +1,62 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 
-import '../data/app_state.dart';
-import '../data/auth_controller.dart';
+import '../controllers/item_controller.dart';
 import '../models/cyclefy_item.dart';
-import 'app_theme.dart';
+import '../services/item_service.dart';
 import 'dashboard_screen.dart';
 import 'donation_screen.dart';
 import 'item_detail_screen.dart';
 import 'item_form_screen.dart';
 import 'item_screen.dart';
-import 'shared/app_snackbar.dart';
-import 'shared/cyclefy_logo.dart';
 
-class MainNavigation extends ConsumerStatefulWidget {
+class MainNavigation extends StatefulWidget {
   const MainNavigation({super.key});
 
   @override
-  ConsumerState<MainNavigation> createState() => _MainNavigationState();
+  State<MainNavigation> createState() => _MainNavigationState();
 }
 
-class _MainNavigationState extends ConsumerState<MainNavigation> {
+class _MainNavigationState extends State<MainNavigation> {
+  final ItemController _controller = ItemController();
   int _selectedIndex = 0;
   String _searchText = '';
   String _selectedCategory = 'Semua';
 
-  void _openForm({ItemType initialType = ItemType.donation, CyclefyItem? item}) {
-    final user = ref.read(authControllerProvider).user;
-    if (user == null) return;
+  @override
+  void initState() {
+    super.initState();
+    _controller.load();
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _snack(String message) {
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  void _openForm({required bool donation, CyclefyItem? item}) {
+    final isDonation = item?.type == ItemType.donation || donation;
     Navigator.push(
       context,
       MaterialPageRoute(
         builder: (_) => ItemFormScreen(
-          initialType: item?.type ?? initialType,
+          isDonation: isDonation,
           existingItem: item,
           onSave: (data) async {
-            ref.read(itemsProvider.notifier).saveItem(
-                  data,
-                  id: item?.id,
-                  ownerId: user.id,
-                  ownerName: user.displayName,
-                  ownerContact: user.profile?.phoneNumber ?? '081234567890',
-                );
+            await _controller.save(data, id: item?.id);
             if (!mounted) return;
-            showAppSnackBar(
-              context,
+            _snack(
               item != null
                   ? 'Barang berhasil diperbarui'
-                  : 'Barang (${data.type.label}) berhasil dipublikasikan',
-              type: AppSnackType.success,
+                  : isDonation
+                  ? 'Donasi berhasil ditambahkan'
+                  : 'Barang berhasil ditambahkan',
             );
           },
         ),
@@ -65,27 +72,51 @@ class _MainNavigationState extends ConsumerState<MainNavigation> {
           item: item,
           onEdit: () {
             Navigator.pop(context);
-            _openForm(initialType: item.type, item: item);
+            _openForm(donation: item.type == ItemType.donation, item: item);
           },
-          onDelete: () {
-            ref.read(itemsProvider.notifier).deleteItem(item.id);
+          onDelete: () async {
+            try {
+              await _controller.remove(item.id);
+            } on ApiException catch (e) {
+              if (mounted) _snack(e.message);
+              return;
+            }
+            if (!mounted) return;
             Navigator.pop(context);
-            showAppSnackBar(
-              context,
-              'Barang berhasil dihapus.',
-              type: AppSnackType.success,
-            );
+            _snack('Barang berhasil dihapus.');
           },
         ),
       ),
     );
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final items = ref.watch(itemsProvider).items;
-    final donations = items.where((i) => i.type == ItemType.donation).toList();
+  Widget _buildBody() {
+    if (_controller.loading && _controller.items.isEmpty) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    if (_controller.error != null && _controller.items.isEmpty) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.cloud_off, size: 48, color: Color(0xFF66736A)),
+              const SizedBox(height: 12),
+              Text(_controller.error!, textAlign: TextAlign.center),
+              const SizedBox(height: 16),
+              FilledButton.icon(
+                onPressed: _controller.load,
+                icon: const Icon(Icons.refresh),
+                label: const Text('Coba lagi'),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
 
+    final items = _controller.items;
     final pages = [
       DashboardScreen(
         items: items,
@@ -101,64 +132,66 @@ class _MainNavigationState extends ConsumerState<MainNavigation> {
         onOpenDetail: _openDetail,
       ),
       DonationsScreen(
-        donations: donations,
+        donations: _controller.donations,
         onOpenDetail: _openDetail,
       ),
     ];
+    return pages[_selectedIndex];
+  }
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Row(
-          children: [
-            CyclefyLogo(size: 32, onDark: true),
-            SizedBox(width: AppSpacing.md),
-            Text('Barang & Donasi'),
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: _controller,
+      builder: (context, _) => Scaffold(
+        appBar: AppBar(
+          title: const Row(
+            children: [
+              Icon(Icons.eco, color: Color(0xFF267A43)),
+              SizedBox(width: 8),
+              Text('Cyclefy', style: TextStyle(fontWeight: FontWeight.bold)),
+            ],
+          ),
+          actions: [
+            IconButton(
+              tooltip: 'Muat ulang',
+              onPressed: _controller.loading ? null : _controller.load,
+              icon: const Icon(Icons.refresh),
+            ),
           ],
         ),
-      ),
-      body: pages[_selectedIndex],
-      floatingActionButton: _selectedIndex == 1 || _selectedIndex == 2
-          ? FloatingActionButton.extended(
-              onPressed: () => _openForm(
-                initialType: _selectedIndex == 2
-                    ? ItemType.donation
-                    : ItemType.barter,
-              ),
-              icon: const Icon(LucideIcons.plus, size: AppSizes.iconSize),
-              label:
-                  Text(_selectedIndex == 2 ? 'Tambah Donasi' : 'Tambah Barang'),
-            )
-          : null,
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _selectedIndex,
-        onDestinationSelected: (index) =>
-            setState(() => _selectedIndex = index),
-        destinations: const [
-          NavigationDestination(
-            icon: Icon(LucideIcons.layoutDashboard),
-            selectedIcon: Icon(
-              LucideIcons.layoutDashboard,
-              color: AppColors.green700,
+        body: _buildBody(),
+        floatingActionButton: _selectedIndex == 1 || _selectedIndex == 2
+            ? FloatingActionButton.extended(
+                onPressed: () => _openForm(donation: _selectedIndex == 2),
+                backgroundColor: const Color(0xFF267A43),
+                foregroundColor: Colors.white,
+                icon: const Icon(Icons.add),
+                label: Text(_selectedIndex == 2 ? 'Donasi' : 'Tambah Barang'),
+              )
+            : null,
+        bottomNavigationBar: NavigationBar(
+          selectedIndex: _selectedIndex,
+          onDestinationSelected: (index) =>
+              setState(() => _selectedIndex = index),
+          destinations: const [
+            NavigationDestination(
+              icon: Icon(Icons.dashboard_outlined),
+              selectedIcon: Icon(Icons.dashboard),
+              label: 'Dashboard',
             ),
-            label: 'Dashboard',
-          ),
-          NavigationDestination(
-            icon: Icon(LucideIcons.package),
-            selectedIcon: Icon(
-              LucideIcons.package,
-              color: AppColors.green700,
+            NavigationDestination(
+              icon: Icon(Icons.inventory_2_outlined),
+              selectedIcon: Icon(Icons.inventory_2),
+              label: 'Barang',
             ),
-            label: 'Barang',
-          ),
-          NavigationDestination(
-            icon: Icon(LucideIcons.handHeart),
-            selectedIcon: Icon(
-              LucideIcons.handHeart,
-              color: AppColors.green700,
+            NavigationDestination(
+              icon: Icon(Icons.volunteer_activism_outlined),
+              selectedIcon: Icon(Icons.volunteer_activism),
+              label: 'Donasi',
             ),
-            label: 'Donasi',
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

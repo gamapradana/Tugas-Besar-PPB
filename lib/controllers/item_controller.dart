@@ -3,7 +3,8 @@ import 'package:flutter/foundation.dart';
 import '../models/cyclefy_item.dart';
 import '../models/item_form_data.dart';
 
-/// Controller legacy yang tetap kompatibel dengan model CyclefyItem terbaru.
+/// Controller frontend-only: seluruh data disimpan sementara di memori.
+/// Tidak melakukan request ke backend/API.
 class ItemController extends ChangeNotifier {
   List<CyclefyItem> items = [];
   bool loading = false;
@@ -18,28 +19,27 @@ class ItemController extends ChangeNotifier {
     error = null;
     notifyListeners();
 
-    items = const [
-      CyclefyItem(
+    // Data dummy agar halaman bisa ditampilkan tanpa server.
+    items = [
+      const CyclefyItem(
         id: 1,
         name: 'Buku Pemrograman Flutter',
         category: 'Buku',
         description: 'Buku belajar Flutter, kondisi masih bagus.',
         condition: 'Baik',
-        type: ItemType.barter,
-        wantedItem: 'Buku UI/UX',
+        type: ItemType.regular,
         isOwner: true,
       ),
-      CyclefyItem(
+      const CyclefyItem(
         id: 2,
         name: 'Headphone Bluetooth',
         category: 'Elektronik',
         description: 'Headphone masih berfungsi dengan baik.',
         condition: 'Baik',
-        type: ItemType.sale,
-        price: 150000,
+        type: ItemType.regular,
         isOwner: true,
       ),
-      CyclefyItem(
+      const CyclefyItem(
         id: 3,
         name: 'Baju Kaos',
         category: 'Pakaian',
@@ -49,12 +49,12 @@ class ItemController extends ChangeNotifier {
         pickupLocation: 'Depok',
         isOwner: true,
       ),
-      CyclefyItem(
+      const CyclefyItem(
         id: 4,
         name: 'Tas Sekolah',
         category: 'Aksesoris',
         description: 'Tas sekolah yang masih layak digunakan.',
-        condition: 'Sangat baik',
+        condition: 'Sangat Baik',
         type: ItemType.donation,
         pickupLocation: 'Jakarta',
         isOwner: true,
@@ -75,13 +75,8 @@ class ItemController extends ChangeNotifier {
           category: data.category,
           description: data.description,
           condition: data.condition,
-          type: data.type,
+          type: data.isDonation ? ItemType.donation : ItemType.regular,
           pickupLocation: data.pickupLocation,
-          wantedItem: data.wantedItem,
-          maxDurationDays: data.maxDurationDays,
-          borrowTerms: data.borrowTerms,
-          price: data.price,
-          previewBytes: data.previewBytes,
           isOwner: true,
         ),
       );
@@ -89,18 +84,17 @@ class ItemController extends ChangeNotifier {
       final index = items.indexWhere((item) => item.id == id);
       if (index != -1) {
         final oldItem = items[index];
-        items[index] = oldItem.copyWith(
+        items[index] = CyclefyItem(
+          id: id,
           name: data.name,
           category: data.category,
           description: data.description,
           condition: data.condition,
-          type: data.type,
+          type: data.isDonation ? ItemType.donation : ItemType.regular,
           pickupLocation: data.pickupLocation,
-          wantedItem: data.wantedItem,
-          maxDurationDays: data.maxDurationDays,
-          borrowTerms: data.borrowTerms,
-          price: data.price,
-          previewBytes: data.previewBytes ?? oldItem.previewBytes,
+          imageUrl: oldItem.imageUrl,
+          status: oldItem.status,
+          isOwner: true,
         );
       }
     }
